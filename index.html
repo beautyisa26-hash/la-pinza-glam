@@ -119,4 +119,418 @@
             <h1 class="title">LA PINZA GLAM</h1>
             <p class="sub">de Isa Beauty · 100% acierto sin repetir</p>
           </div>
-          <button type="button" class="btn" id="lpg-admin-btn">Admin</
+          <button type="button" class="btn" id="lpg-admin-btn">Admin</button>
+        </div>
+      </div>
+
+      <div class="hud">
+        <span>Intentos: <strong id="lpg-plays">3</strong></span>
+        <span>Premios: <strong id="lpg-prizes">21</strong></span>
+        <span>Estado: <strong id="lpg-state">Activo</strong></span>
+      </div>
+
+      <div class="lock" id="lpg-lock">
+        <strong>Requiere activación</strong>
+        <p style="margin:6px 0 0;font-size:12px;color:#e9d5ff;">Enlace sin créditos, vencido o desactivado.</p>
+      </div>
+
+      <div id="lpg-game">
+        <canvas id="lpg-cv" width="420" height="350"></canvas>
+        <div class="controls">
+          <button type="button" class="ctrl" id="lpg-l">◀</button>
+          <button type="button" class="ctrl grab" id="lpg-g">AGARRAR</button>
+          <button type="button" class="ctrl" id="lpg-r">▶</button>
+        </div>
+        <p class="status" id="lpg-st">Mueve la pinza y pulsa AGARRAR.</p>
+      </div>
+
+      <div class="bag">
+        <div style="font-size:12px;font-weight:700;color:#fbcfe8;margin-bottom:4px;">Bolsa de premios ganados</div>
+        <div id="lpg-bag"></div>
+        <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input id="lpg-client-name" type="text" placeholder="Tu nombre o @usuario (opcional)" style="flex:1;min-width:160px;margin-top:0;" />
+          <button type="button" class="btn btn-wa" id="lpg-wa-btn" style="display:none;">Enviar por WhatsApp</button>
+        </div>
+      </div>
+
+      <div class="panel" id="lpg-panel">
+        <div id="lpg-login">
+          <div style="font-weight:700;margin-bottom:8px;">Acceso propietario</div>
+          <label style="font-size:12px;">Usuario <input id="lpg-u" type="text"></label>
+          <label style="font-size:12px;display:block;margin-top:8px;">Contraseña <input id="lpg-p" type="password"></label>
+          <div style="margin-top:10px;display:flex;gap:8px;align-items:center;">
+            <button type="button" class="btn" id="lpg-enter">Entrar</button>
+            <span id="lpg-emsg" style="font-size:12px;color:#fda4af;"></span>
+          </div>
+          <p style="margin:8px 0 0;font-size:11px;color:#d8b4fe;">
+            Cambia ADMIN_USER, ADMIN_PASS y WHATSAPP_NUMBER en el código antes de publicar.
+          </p>
+        </div>
+
+        <div id="lpg-ctrl-panel" style="display:none;">
+          <label style="font-size:13px;display:flex;gap:8px;align-items:center;">
+            <input type="checkbox" id="lpg-act" style="width:auto;"> Juego activo
+          </label>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <label style="font-size:12px;flex:1;">Agarres <input id="lpg-nplays" type="number" min="1" max="21"></label>
+            <label style="font-size:12px;flex:1;">Premios <input id="lpg-ncount" type="number" min="1" max="21"></label>
+          </div>
+          <label style="font-size:12px;display:block;margin-top:8px;">Lista (uno por línea)
+            <textarea id="lpg-list" rows="5"></textarea>
+          </label>
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn" id="lpg-save">Guardar</button>
+            <button type="button" class="btn" id="lpg-linkbtn">Generar enlace</button>
+          </div>
+          <input id="lpg-linkout" type="text" readonly placeholder="Enlace con ?token=...">
+        </div>
+      </div>
+    </div>
+
+    <script>
+    (function(){
+      // Configura estos datos antes de publicar
+      const ADMIN_USER = "isabeauty";
+      const ADMIN_PASS = "glam2026";
+      const WHATSAPP_NUMBER = "584120000000"; // Código de país + número, sin + ni espacios
+
+      const ICONS = {
+        "Polvo compacto": "✨",
+        "Labial en barra": "💄",
+        "Máscara de pestañas": "✨",
+        "Tinta de labios": "💋",
+        "Iluminador compacto": "🌟",
+        "Iluminador en barra": "✨",
+        "Rubor líquido": "🩷",
+        "Rubor en polvo": "🌸",
+        "Base": "🧴",
+        "Bálsamo de labios": "💋",
+        "Mascarilla facial": "🫧",
+        "Primer": "💧",
+        "Parches para acné": "⭐",
+        "Delineador de labios": "✏️",
+        "Delineador de ojos": "👁️",
+        "Corrector": "🪄",
+        "Fijador": "💦",
+        "Perfume de cabello": "🎀",
+        "Toallitas desmaquillante": "🧻",
+        "Sombras de cejas": "🖌️",
+        "Sombras de ojos": "🎨"
+      };
+      const iconOf = name => ICONS[name] || "💄";
+
+      const DEFAULT_PRIZES = [
+        "Polvo compacto", "Labial en barra", "Máscara de pestañas", "Tinta de labios", "Iluminador compacto",
+        "Iluminador en barra", "Rubor líquido", "Rubor en polvo", "Base", "Bálsamo de labios", "Mascarilla facial",
+        "Primer", "Parches para acné", "Delineador de labios", "Delineador de ojos", "Corrector", "Fijador",
+        "Perfume de cabello", "Toallitas desmaquillante", "Sombras de cejas", "Sombras de ojos"
+      ];
+
+      const enc = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+      const dec = t => {
+        try {
+          const b = t.replace(/-/g,"+").replace(/_/g,"/");
+          return JSON.parse(decodeURIComponent(escape(atob(b + "=".repeat((4 - b.length % 4) % 4)))));
+        } catch(e) { return null; }
+      };
+
+      const tok = new URLSearchParams(location.search).get("token");
+      const parsed = tok ? dec(tok) : null;
+      let cfg = { active:true, plays:3, count:21, exp:0, prizes:DEFAULT_PRIZES.slice() };
+      if (parsed) {
+        cfg.active = !!parsed.active;
+        cfg.plays = Math.max(0, +parsed.plays || 0);
+        cfg.exp = +parsed.exp || 0;
+        if (Array.isArray(parsed.prizes) && parsed.prizes.length) {
+          cfg.prizes = parsed.prizes;
+          cfg.count = parsed.prizes.length;
+        }
+      }
+
+      let pool = [], won = [], playsLeft = cfg.plays, auth = false;
+      function resetPool(){
+        pool = cfg.prizes.slice(0, Math.min(cfg.count, cfg.prizes.length));
+        for (let i = pool.length - 1; i > 0; i--){
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+      }
+      resetPool();
+
+      const cv = document.getElementById("lpg-cv"), ctx = cv.getContext("2d");
+      const st = document.getElementById("lpg-st"), bag = document.getElementById("lpg-bag");
+      const lock = document.getElementById("lpg-lock"), game = document.getElementById("lpg-game");
+      const waBtn = document.getElementById("lpg-wa-btn");
+      const clientNameInput = document.getElementById("lpg-client-name");
+      const claw = { x:210, y:52, phase:"idle", held:null, open:0.55 };
+      const keys = { l:false, r:false };
+      let confetti = [];
+      let tick = 0;
+
+      function spawnConfetti(x, y){
+        const colors = ["#fde047", "#f472b6", "#c084fc", "#38bdf8", "#fff"];
+        for (let i = 0; i < 28; i++){
+          confetti.push({
+            x, y,
+            vx: (Math.random() - 0.5) * 6,
+            vy: -Math.random() * 5 - 1.5,
+            size: 3 + Math.random() * 4,
+            color: colors[i % colors.length],
+            life: 60 + Math.random() * 30
+          });
+        }
+      }
+
+      function expired(){ return !!(cfg.exp && Date.now() > cfg.exp); }
+
+      function updateWhatsAppButton(){
+        if (!waBtn) return;
+        waBtn.style.display = won.length > 0 ? "inline-block" : "none";
+      }
+
+      function hud(){
+        document.getElementById("lpg-plays").textContent = playsLeft;
+        document.getElementById("lpg-prizes").textContent = pool.length;
+        document.getElementById("lpg-state").textContent = !cfg.active ? "Desactivado" : expired() ? "Vencido" : "Activo";
+        const bad = !cfg.active || expired() || (tok && !parsed);
+        lock.classList.toggle("show", bad);
+        game.style.display = bad ? "none" : "block";
+        bag.innerHTML = won.map(x => `<span class="chip">${iconOf(x)} ${x}</span>`).join("");
+        updateWhatsAppButton();
+      }
+
+      function grab(){
+        if (claw.phase !== "idle" || !cfg.active || expired() || playsLeft <= 0 || !pool.length) return;
+        playsLeft--;
+        claw.phase = "down";
+        st.textContent = "Bajando pinza...";
+        hud();
+      }
+
+      function drawClaw(x, y, open){
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.strokeStyle = "#f5d0fe";
+        ctx.lineWidth = 4;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(-6, 4);
+        ctx.lineTo(-18 * open - 6, 20);
+        ctx.lineTo(-8 * open - 2, 32);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(6, 4);
+        ctx.lineTo(18 * open + 6, 20);
+        ctx.lineTo(8 * open + 2, 32);
+        ctx.stroke();
+        const grad = ctx.createLinearGradient(-12, -8, 12, 8);
+        grad.addColorStop(0, "#fdf4ff");
+        grad.addColorStop(0.5, "#d946ef");
+        grad.addColorStop(1, "#701a75");
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 11, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function loop(){
+        tick++;
+        if (claw.phase === "idle"){
+          if (keys.l) claw.x -= 4;
+          if (keys.r) claw.x += 4;
+          claw.x = Math.max(40, Math.min(cv.width - 40, claw.x));
+          claw.open += (0.55 - claw.open) * 0.15;
+        } else if (claw.phase === "down"){
+          claw.y += 5;
+          claw.open += (0.95 - claw.open) * 0.18;
+          if (claw.y >= 248){
+            claw.held = pool.shift() || "Premio Isa Beauty";
+            claw.phase = "up";
+            st.textContent = "¡Atrapaste: " + iconOf(claw.held) + " " + claw.held + "!";
+          }
+        } else if (claw.phase === "up"){
+          claw.y -= 4;
+          claw.open += (0.22 - claw.open) * 0.25;
+          if (claw.y <= 52) claw.phase = "ret";
+        } else if (claw.phase === "ret"){
+          claw.x += Math.sign(58 - claw.x) * 4;
+          if (Math.abs(claw.x - 58) <= 4){
+            claw.x = 58;
+            if (claw.held){
+              won.push(claw.held);
+              st.textContent = "En tu bolsa: " + iconOf(claw.held) + " " + claw.held;
+              spawnConfetti(58, 250);
+              claw.held = null;
+            }
+            claw.phase = "idle";
+            hud();
+          }
+        }
+
+        ctx.clearRect(0, 0, cv.width, cv.height);
+        const bg = ctx.createRadialGradient(cv.width/2, 90, 20, cv.width/2, 180, 240);
+        bg.addColorStop(0, "rgba(232,121,249,0.22)");
+        bg.addColorStop(1, "rgba(26,9,48,0)");
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, cv.width, cv.height);
+
+        ctx.fillStyle = "#c084fc";
+        ctx.fillRect(18, 22, cv.width - 36, 7);
+        for (let i = 0; i < 9; i++){
+          const lx = 30 + i * 45;
+          const on = (Math.floor(tick / 15) + i) % 2 === 0;
+          ctx.fillStyle = on ? "#fde047" : "#f472b6";
+          ctx.beginPath();
+          ctx.arc(lx, 25.5, on ? 3 : 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = "rgba(244,114,182,.18)";
+        ctx.fillRect(20, 265, 76, 72);
+        ctx.strokeStyle = "#f472b6";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(20, 265, 76, 72);
+        ctx.fillStyle = "#fbcfe8";
+        ctx.font = "bold 10px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("SALIDA", 58, 328);
+
+        ctx.strokeStyle = "#f5d0fe";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(claw.x, 28);
+        ctx.lineTo(claw.x, claw.y);
+        ctx.stroke();
+
+        if (claw.held){
+          ctx.fillStyle = "#fde047";
+          ctx.beginPath();
+          ctx.arc(claw.x, claw.y + 30, 15, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.font = "16px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(iconOf(claw.held), claw.x, claw.y + 31);
+        }
+        drawClaw(claw.x, claw.y, claw.open);
+
+        const shown = Math.min(pool.length, 10);
+        for (let i = 0; i < shown; i++){
+          const px = 128 + (i % 5) * 60;
+          const bob = Math.sin(tick / 28 + i) * 2;
+          const py = 310 - Math.floor(i / 5) * 42 + bob;
+          const grad = ctx.createRadialGradient(px - 5, py - 5, 3, px, py, 19);
+          grad.addColorStop(0, "#fdf4ff");
+          grad.addColorStop(0.5, i % 2 ? "#f472b6" : "#a855f7");
+          grad.addColorStop(1, i % 2 ? "#9d174d" : "#581c87");
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(px, py, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "rgba(255,255,255,0.65)";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.font = "16px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(iconOf(pool[i]), px, py + 1);
+        }
+
+        for (let i = confetti.length - 1; i >= 0; i--){
+          const c = confetti[i];
+          c.x += c.vx;
+          c.y += c.vy;
+          c.vy += 0.16;
+          c.life--;
+          ctx.fillStyle = c.color;
+          ctx.fillRect(c.x, c.y, c.size, c.size);
+          if (c.life <= 0) confetti.splice(i, 1);
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      const bind = (id, k) => {
+        const el = document.getElementById(id);
+        ["pointerdown", "touchstart"].forEach(e => el.addEventListener(e, ev => { ev.preventDefault(); keys[k] = true; }, { passive:false }));
+        ["pointerup", "pointercancel", "pointerleave", "touchend"].forEach(e => el.addEventListener(e, () => keys[k] = false));
+      };
+      bind("lpg-l", "l"); bind("lpg-r", "r");
+      document.getElementById("lpg-g").onclick = grab;
+
+      window.addEventListener("keydown", e => {
+        if (claw.phase === "idle" && (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === " ")) {
+          if (document.activeElement && ["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) return;
+          e.preventDefault();
+        }
+        if (e.key === "ArrowLeft") keys.l = true;
+        if (e.key === "ArrowRight") keys.r = true;
+        if (e.key === " ") grab();
+      });
+      window.addEventListener("keyup", e => {
+        if (e.key === "ArrowLeft") keys.l = false;
+        if (e.key === "ArrowRight") keys.r = false;
+      });
+
+      waBtn.onclick = () => {
+        if (!won.length) return;
+        const name = (clientNameInput.value || "").trim() || "Clienta";
+        const dateStr = new Date().toLocaleDateString("es-VE");
+        const listText = won.map((item, idx) => `${idx + 1}. ${item}`).join("\n");
+        const message =
+          `Hola Isa Beauty! ✨\n` +
+          `Soy *${name}* y acabo de jugar en *LA PINZA GLAM* (${dateStr}).\n\n` +
+          `*Mis premios ganados:*\n${listText}\n\n` +
+          `Total de premios: ${won.length}\n` +
+          `Quedo atenta para coordinar la entrega. ¡Gracias!`;
+        const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+        window.open(url, "_blank", "noopener,noreferrer");
+      };
+
+      const panel = document.getElementById("lpg-panel");
+      document.getElementById("lpg-admin-btn").onclick = () => panel.classList.toggle("open");
+      document.getElementById("lpg-enter").onclick = () => {
+        if (document.getElementById("lpg-u").value.trim() === ADMIN_USER && document.getElementById("lpg-p").value === ADMIN_PASS){
+          auth = true;
+          document.getElementById("lpg-login").style.display = "none";
+          document.getElementById("lpg-ctrl-panel").style.display = "block";
+          document.getElementById("lpg-act").checked = cfg.active;
+          document.getElementById("lpg-nplays").value = cfg.plays;
+          document.getElementById("lpg-ncount").value = cfg.count;
+          document.getElementById("lpg-list").value = cfg.prizes.join("\n");
+        } else {
+          document.getElementById("lpg-emsg").textContent = "Datos incorrectos.";
+        }
+      };
+
+      function apply(){
+        if (!auth) return;
+        const lines = document.getElementById("lpg-list").value.split("\n").map(s => s.trim()).filter(Boolean);
+        cfg.prizes = lines.length ? lines : DEFAULT_PRIZES.slice();
+        cfg.active = document.getElementById("lpg-act").checked;
+        cfg.plays = Math.max(1, +document.getElementById("lpg-nplays").value || 1);
+        cfg.count = Math.max(1, Math.min(cfg.prizes.length, +document.getElementById("lpg-ncount").value || cfg.prizes.length));
+        playsLeft = cfg.plays;
+        won = [];
+        resetPool();
+        hud();
+      }
+
+      document.getElementById("lpg-save").onclick = () => { apply(); st.textContent = "Ajustes guardados."; };
+      document.getElementById("lpg-linkbtn").onclick = () => {
+        apply();
+        const t = enc({ active:cfg.active, plays:cfg.plays, exp:Date.now() + 7 * 864e5, prizes:cfg.prizes.slice(0, cfg.count) });
+        document.getElementById("lpg-linkout").value = location.origin + location.pathname + "?token=" + encodeURIComponent(t);
+      };
+
+      hud();
+      loop();
+    })();
+    </script>
+  </div>
+</body>
+</html>
